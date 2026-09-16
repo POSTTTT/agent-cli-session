@@ -51,7 +51,11 @@ async function safeStat(p: string) {
   }
 }
 
-/** Recursively collect every .jsonl rollout file under the sessions tree. */
+/**
+ * Recursively collect every .jsonl rollout file under the sessions tree,
+ * minus the threads Codex imported from another agent (Claude Code sessions
+ * pulled in by the Codex installer) — those belong to the other agent's tab.
+ */
 async function walkCodexFiles(): Promise<CodexFile[]> {
   let names: string[];
   try {
@@ -61,9 +65,12 @@ async function walkCodexFiles(): Promise<CodexFile[]> {
   } catch {
     return [];
   }
+  const imported = await loadCodexImportedIds();
   const out: CodexFile[] = [];
   for (const rel of names) {
     if (!rel.endsWith(".jsonl")) continue;
+    const uuid = uuidFromRelPath(rel);
+    if (uuid && imported.has(uuid)) continue;
     const absPath = path.join(CODEX_SESSIONS_DIR, rel);
     const s = await safeStat(absPath);
     if (!s || !s.isFile()) continue;
@@ -210,11 +217,10 @@ export async function listCodexSessions(
   projectId: string,
 ): Promise<SessionSummary[]> {
   const cwd = decodeId(projectId);
-  const [files, aliases, threadNames, importTitles] = await Promise.all([
+  const [files, aliases, threadNames] = await Promise.all([
     walkCodexFiles(),
     loadCodexAliases(),
     loadCodexThreadNames(),
-    loadCodexImportTitles(),
   ]);
   const out: SessionSummary[] = [];
   for (const f of files) {
@@ -232,8 +238,7 @@ export async function listCodexSessions(
       aiTitle: meta.uuid, // surfaced as the short id, no auto-title concept
       customTitle: null, // Codex has no /title equivalent
       // The CLI picker's title — used as the app's default so the two agree.
-      threadName:
-        (uuid && (threadNames.get(uuid) ?? importTitles.get(uuid))) || null,
+      threadName: (uuid && threadNames.get(uuid)) || null,
       messageCount: meta.messageCount,
       model: meta.model,
       gitBranch: meta.gitBranch,
@@ -510,21 +515,22 @@ async function loadCodexThreadNames(): Promise<Map<string, string>> {
 }
 
 /**
- * Sessions imported from another agent (Codex Desktop's "external agent"
- * import) carry their title here rather than in the session index.
+ * Thread ids Codex created by importing another agent's sessions. The rollout
+ * files it writes for them are indistinguishable from native ones apart from
+ * this manifest, and their filename uuid is the imported thread id.
  */
-async function loadCodexImportTitles(): Promise<Map<string, string>> {
-  const map = new Map<string, string>();
+async function loadCodexImportedIds(): Promise<Set<string>> {
+  const ids = new Set<string>();
   try {
     const parsed = JSON.parse(await fs.readFile(CODEX_IMPORTS_INDEX, "utf8"));
     for (const rec of parsed?.records ?? []) {
-      if (typeof rec?.imported_thread_id === "string" && typeof rec?.title === "string")
-        map.set(rec.imported_thread_id, rec.title);
+      if (typeof rec?.imported_thread_id === "string")
+        ids.add(rec.imported_thread_id);
     }
   } catch {
     // no imports yet, or an unreadable/malformed file
   }
-  return map;
+  return ids;
 }
 
 /**
