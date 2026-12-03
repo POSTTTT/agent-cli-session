@@ -1,4 +1,5 @@
 import type { AgentStore } from "./agentstore.ts";
+import { antigravityStore, openbotStore } from "./antigravity.ts";
 import { cursorStore } from "./cursor.ts";
 import { grokStore } from "./grok.ts";
 import { museStore } from "./muse.ts";
@@ -35,6 +36,18 @@ export const AGENTS: Record<string, Agent> = {
     label: "Muse",
     dataPath: "~/.local/share/muse/sessions/",
     store: museStore,
+  },
+  antigravity: {
+    key: "antigravity",
+    label: "Antigravity",
+    dataPath: "~/.gemini/antigravity-cli/brain/",
+    store: antigravityStore,
+  },
+  openbot: {
+    key: "openbot",
+    label: "OpenBot",
+    dataPath: "~/.gemini/antigravity-acp/brain/",
+    store: openbotStore,
   },
 };
 

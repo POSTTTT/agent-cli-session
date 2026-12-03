@@ -10,8 +10,7 @@ export default async function ClaudeSessionsPage() {
     <div>
       <h1 className="text-2xl font-semibold">Sessions</h1>
       <p className="mt-1 text-sm text-white/60">
-        {sessions.length} session{sessions.length === 1 ? "" : "s"} · most
-        recent first
+        {sessions.length} session{sessions.length === 1 ? "" : "s"}
       </p>
       <SessionsList
         sessions={sessions}

@@ -2,7 +2,7 @@
 
 A local web app for browsing, searching, and managing the session logs your
 coding agents leave behind — Claude Code, Codex, Gemini CLI, Opencode, Cursor,
-Grok, and Muse Code.
+Grok, Muse Code, Antigravity, and OpenBot.
 
 Everything runs on your machine. No data leaves your computer, and no API calls
 are made. Works on macOS, Linux, and Windows.
@@ -87,6 +87,8 @@ rename or delete. Nothing is copied, indexed, or uploaded.
 | **cursor-agent** | `~/.cursor/chats/<workspace>/<uuid>/store.db` (SQLite)         | Message order is blob insertion order; no token usage is recorded anywhere             |
 | **grok**         | `~/.grok/sessions/<encoded cwd>/<uuid>/chat_history.jsonl`     | Token counts come from the ACP stream in `updates.jsonl`, as running totals            |
 | **Muse Code**    | `~/.local/share/muse/sessions/YYYY/MM/DD/<uuid>/session.jsonl` | An event log, projected down to the conversation turns                                 |
+| **Antigravity**  | `~/.gemini/antigravity-cli/brain/<uuid>/`                      | Titles and workspaces come from `conversation_summaries.db`; CLI conversations only    |
+| **OpenBot**      | `~/.gemini/antigravity-acp/brain/<uuid>/`                      | The Sessions list also finds runs in `~/OpenBot/Agents` from other CLIs                |
 
 Whatever the format, the app normalizes it to the same thing:
 
@@ -109,7 +111,7 @@ Whatever the format, the app normalizes it to the same thing:
 ### 1. Prerequisites
 
 - **Node.js 20+** (`node -v`), or **22.5+** for the SQLite-backed tabs
-  (Opencode, Cursor, Grok), which use the built-in `node:sqlite`.
+  (Opencode, Cursor, Grok, Antigravity, OpenBot), which use the built-in `node:sqlite`.
 - At least one agent's storage from the table above. Each appears the first
   time you run that agent.
 
@@ -163,7 +165,7 @@ another machine's logs:
 | Claude   | `CLAUDE_HOME`       | Cursor   | `CURSOR_HOME`        |
 | Codex    | `CODEX_HOME`        | Grok     | `GROK_HOME`          |
 | Gemini   | `GEMINI_HOME`       | Muse     | `MUSE_DATA_DIR`      |
-| Opencode | `OPENCODE_DATA_DIR` |          |                      |
+| Opencode | `OPENCODE_DATA_DIR` | Antigravity, OpenBot | `GEMINI_HOME` |
 
 ```bash
 # macOS / Linux
@@ -191,6 +193,7 @@ The path-to-folder-tree logic and the session readers have standalone checks:
 node src/lib/pathtree.test.mjs
 node src/lib/opencode.test.mjs
 node src/lib/agents.test.mjs
+node src/lib/openbot.test.mjs
 ```
 
 ## Safety

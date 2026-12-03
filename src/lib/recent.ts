@@ -6,7 +6,29 @@ import type { ProjectSummary, SessionSummary } from "./sessions.ts";
 // exposes projects and per-project sessions, so this just flattens them.
 // ---------------------------------------------------------------------------
 
-export type RecentSession = SessionSummary & { projectPath: string };
+/** Which tab a session belongs to, for a list that mixes several. */
+export type SessionRoute = {
+  provider: string;
+  basePath: string;
+  deletePrefix: string;
+  kind: string;
+};
+
+export type RecentSession = SessionSummary & {
+  projectPath: string;
+  route?: SessionRoute;
+};
+
+export type SessionSort = "newest" | "model" | "provider";
+
+/** Expects newest-first input, which is the order ties keep. */
+export function sortSessions<
+  T extends { model: string | null; route?: { provider: string } },
+>(sessions: T[], sort: SessionSort): T[] {
+  if (sort === "newest") return sessions;
+  const key = (s: T) => (sort === "model" ? s.model : s.route?.provider) ?? "\uffff";
+  return [...sessions].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+}
 
 export type SessionSource = {
   listProjects(): Promise<ProjectSummary[]>;

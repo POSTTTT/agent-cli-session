@@ -120,3 +120,12 @@ export const MUSE_DATA_DIR =
   );
 
 export const MUSE_SESSIONS_DIR = path.join(MUSE_DATA_DIR, "sessions");
+
+/**
+ * Antigravity CLI (agy) lives inside Gemini's home and keeps each
+ * conversation's transcript under brain/<uuid>/.
+ */
+export const ANTIGRAVITY_DIR = path.join(GEMINI_HOME, "antigravity-cli");
+
+/** OpenBot drives Antigravity over ACP, which keeps its own sibling folder. */
+export const OPENBOT_DIR = path.join(GEMINI_HOME, "antigravity-acp");

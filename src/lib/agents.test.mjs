@@ -1,6 +1,6 @@
 // node src/lib/agents.test.mjs   (node >= 22.6, native TS type stripping)
-// Builds a throwaway store for each registry agent — cursor-agent, grok and
-// Muse Code — in the shape the real CLIs write, then runs the readers over it.
+// Builds a throwaway store for each registry agent — cursor-agent, grok, Muse
+// Code and Antigravity — in the shape the real CLIs write, then runs the readers over it.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -11,6 +11,7 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), "agents-test-"));
 process.env.CURSOR_HOME = path.join(root, "cursor");
 process.env.GROK_HOME = path.join(root, "grok");
 process.env.MUSE_DATA_DIR = path.join(root, "muse");
+process.env.GEMINI_HOME = path.join(root, "gemini");
 
 const id = (value) => Buffer.from(value, "utf8").toString("base64url");
 const write = (file, text) => {
@@ -265,6 +266,131 @@ assert.equal(museStats.projects, 1);
 assert.equal(museStats.sessions, 1);
 assert.equal(museStats.totalOutputTokens, 40);
 
+// --- Antigravity ------------------------------------------------------------
+
+const agyHome = path.join(process.env.GEMINI_HOME, "antigravity-cli");
+const agyLog = (uuid) =>
+  path.join(agyHome, "brain", uuid, ".system_generated/logs/transcript_full.jsonl");
+const agyDb = path.join(agyHome, "conversation_summaries.db");
+
+jsonl(agyLog("a1"), [
+  {
+    step_index: 0,
+    type: "USER_INPUT",
+    created_at: "2026-12-02T13:11:01Z",
+    content:
+      "<USER_REQUEST>\nfind the bug\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nlocal time\n</ADDITIONAL_METADATA>",
+  },
+  {
+    step_index: 1,
+    type: "PLANNER_RESPONSE",
+    model: "gemini-4-neon-high",
+    input_tokens: 100,
+    cache_read_tokens: 0,
+    output_tokens: 5,
+    thinking: "look first",
+    tool_calls: [
+      { name: "search_web", args: { q: "x" } },
+      { name: "read_file", args: { Path: "a.ts" } },
+    ],
+  },
+  // The first call's output (step 2) was never logged.
+  { step_index: 3, type: "GENERIC", content: "file text" },
+  { step_index: 4, type: "SYSTEM_MESSAGE", content: "task canceled" },
+  {
+    step_index: 5,
+    type: "PLANNER_RESPONSE",
+    model: "gemini-4-neon-high",
+    input_tokens: 20,
+    cache_read_tokens: 130,
+    output_tokens: 7,
+    content: "found it",
+  },
+]);
+jsonl(agyLog("a2"), [{ step_index: 0, type: "USER_INPUT", content: "hello" }]);
+write(path.join(agyHome, "conversations/a1.db"), "steps");
+write(path.join(agyHome, "conversations/a1.db-wal"), "steps");
+write(path.join(agyHome, "conversations/a2.db"), "steps");
+write(path.join(agyHome, "annotations/a1.pbtxt"), 'title:"Bug hunt"');
+{
+  const db = new DatabaseSync(agyDb);
+  db.exec(`create table conversation_summaries (conversation_id text, title text, workspace_uris text);
+    create virtual table conversations_fts using fts5(conversation_id unindexed, body);
+    insert into conversations_fts values ('a1', 'find the bug'), ('a2', 'hello');`);
+  const insert = db.prepare("insert into conversation_summaries values (?, ?, ?)");
+  insert.run("a1", "Bug hunt", '["file:///w/my%20app"]');
+  insert.run("a2", "", '["file:///w/other"]');
+  // Opened but never prompted: no transcript, so not a session.
+  insert.run("a3", "", '["file:///w/other"]');
+  db.close();
+}
+
+const { antigravityStore } = await import("./antigravity.ts");
+
+assert.deepEqual(
+  (await antigravityStore.listProjects()).map((p) => [p.decodedPath, p.sessionCount]).sort(),
+  [["/w/my app", 1], ["/w/other", 1]],
+);
+
+const [agySession] = await antigravityStore.listSessions(id("/w/my app"));
+assert.equal(agySession.aiTitle, "Bug hunt");
+assert.equal(agySession.firstUserPrompt, "find the bug");
+assert.equal(agySession.model, "gemini-4-neon-high");
+assert.equal(agySession.messageCount, 2);
+// Cached input is still context, so the peak counts it; output accrues.
+assert.equal(agySession.inputTokens, 150);
+assert.equal(agySession.outputTokens, 12);
+
+const agyEntries = await antigravityStore.readTranscript(id("a1"));
+assert.deepEqual(
+  agyEntries.map((e) => e.kind),
+  ["user", "reasoning", "tool_call", "tool_call", "tool_output", "meta", "agent"],
+);
+const agyOutput = agyEntries.find((e) => e.kind === "tool_output");
+assert.equal(
+  agyEntries.find((e) => e.kind === "tool_call" && e.callId === agyOutput.callId).toolName,
+  "read_file",
+);
+
+assert.equal((await antigravityStore.search("FILE TEXT"))[0].sessionId, id("a1"));
+assert.equal((await antigravityStore.stats()).totalOutputTokens, 12);
+
+await antigravityStore.rename(id("a1"), "renamed");
+assert.deepEqual(await antigravityStore.getTitles(id("a1")), {
+  alias: "renamed",
+  aiTitle: "Bug hunt",
+});
+
+await assert.rejects(() => antigravityStore.deleteSession(id("../conversations")));
+assert.ok(fs.existsSync(path.join(agyHome, "conversations/a2.db")));
+
+await antigravityStore.deleteSession(id("a1"));
+for (const f of ["brain/a1", "conversations/a1.db", "conversations/a1.db-wal", "annotations/a1.pbtxt"])
+  assert.ok(!fs.existsSync(path.join(agyHome, f)), f);
+{
+  const db = new DatabaseSync(agyDb, { readOnly: true });
+  for (const table of ["conversation_summaries", "conversations_fts"])
+    assert.deepEqual(
+      db.prepare(`select conversation_id as id from ${table} where conversation_id in ('a1', 'a2')`).all().map((r) => r.id),
+      ["a2"],
+    );
+  db.close();
+}
+
+// OpenBot drives Antigravity over ACP, which logs to a sibling folder.
+const openbotLog = path.join(
+  process.env.GEMINI_HOME,
+  "antigravity-acp/brain/o1/.system_generated/logs/transcript_full.jsonl",
+);
+jsonl(openbotLog, [{ step_index: 0, type: "USER_INPUT", content: "hi bot" }]);
+const { openbotStore } = await import("./antigravity.ts");
+assert.equal((await openbotStore.readTranscript(id("o1")))[0].text, "hi bot");
+assert.equal((await openbotStore.stats()).sessions, 1);
+
+await antigravityStore.deleteProject(id("/w/other"));
+assert.deepEqual(await antigravityStore.listProjects(), []);
+assert.ok(fs.existsSync(openbotLog));
+
 // --- deletes stay inside their own store ------------------------------------
 
 await assert.rejects(() => museStore.deleteSession(id("../../../etc")));
@@ -287,6 +413,7 @@ fs.rmSync(root, { recursive: true, force: true });
 assert.deepEqual(await cursorStore.listProjects(), []);
 assert.deepEqual(await grokStore.listProjects(), []);
 assert.deepEqual(await museStore.listProjects(), []);
+assert.deepEqual(await antigravityStore.listProjects(), []);
 assert.deepEqual(await museStore.readTranscript(id("2026/09/07/m1")), []);
 
 console.log("agents: ok");

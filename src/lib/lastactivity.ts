@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
+  ANTIGRAVITY_DIR,
   PROJECTS_DIR,
   CODEX_SESSIONS_DIR,
   GEMINI_TMP_DIR,
@@ -8,6 +9,7 @@ import {
   CURSOR_CHATS_DIR,
   GROK_SESSIONS_DIR,
   MUSE_SESSIONS_DIR,
+  OPENBOT_DIR,
 } from "./paths.ts";
 
 // ---------------------------------------------------------------------------
@@ -24,6 +26,8 @@ const ROOTS: Record<string, string> = {
   cursor: CURSOR_CHATS_DIR,
   grok: GROK_SESSIONS_DIR,
   muse: MUSE_SESSIONS_DIR,
+  antigravity: path.join(ANTIGRAVITY_DIR, "brain"),
+  openbot: path.join(OPENBOT_DIR, "brain"),
 };
 
 /** Newest mtime under `root`, or null if it doesn't exist / holds no files. */

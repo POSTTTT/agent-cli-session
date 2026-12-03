@@ -13,7 +13,9 @@ type Tool =
   | "opencode"
   | "cursor"
   | "grok"
-  | "muse";
+  | "muse"
+  | "antigravity"
+  | "openbot";
 type Section = "sessions" | "projects" | "search" | "stats";
 
 // `rounded` marks a logo that ships as an opaque square tile rather than a
@@ -53,6 +55,19 @@ const TOOLS: {
     href: "/muse",
     label: "Muse",
     logo: "/meta-logo.jpg",
+    rounded: true,
+  },
+  {
+    key: "antigravity",
+    href: "/antigravity",
+    label: "Antigravity",
+    logo: "/antigravity-logo.png",
+  },
+  {
+    key: "openbot",
+    href: "/openbot",
+    label: "OpenBot",
+    logo: "/openbot-logo.png",
     rounded: true,
   },
 ];
