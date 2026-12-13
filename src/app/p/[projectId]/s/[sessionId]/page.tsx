@@ -1,8 +1,7 @@
-import Link from "next/link";
 import { readTranscript, resolveProjectPath } from "@/lib/sessions";
 import { loadAliases, getAlias } from "@/lib/aliases";
 import { TranscriptView } from "@/components/TranscriptView";
-import { SessionTitle } from "@/components/SessionTitle";
+import { SessionDetailHeader } from "@/components/SessionDetailHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -25,24 +24,19 @@ export default async function SessionPage({
 
   return (
     <div>
-      <Link
-        href={`/p/${encodeURIComponent(decoded)}`}
-        className="text-sm text-white/60 hover:text-white"
-      >
-        ← {realPath}
-      </Link>
-      <div className="mt-3">
-        <SessionTitle
-          projectId={decoded}
-          sessionId={sessionId}
-          alias={alias}
-          aiTitle={aiTitle}
-          customTitle={customTitle}
-          firstUserPrompt={firstUserPrompt}
-        />
-      </div>
-      <div className="mt-2 font-mono text-[11px] text-white/40">{sessionId}</div>
-      <p className="mt-1 text-sm text-white/50">{entries.length} entries</p>
+      <SessionDetailHeader
+        backHref={`/p/${encodeURIComponent(decoded)}`}
+        realPath={realPath}
+        projectId={decoded}
+        sessionId={sessionId}
+        alias={alias}
+        aiTitle={aiTitle}
+        customTitle={customTitle}
+        firstUserPrompt={firstUserPrompt}
+        basePath="/p"
+        kind="claude"
+        entryCount={entries.length}
+      />
       <TranscriptView entries={entries} />
     </div>
   );
@@ -66,9 +60,9 @@ function findCustomTitle(
   for (const e of entries) {
     if (e.type === "custom-title") {
       const raw = e.raw as { customTitle?: string };
-      // Latest occurrence wins; empty (a cleared name) resets to no title.
-      if (typeof raw.customTitle === "string")
+      if (typeof raw.customTitle === "string") {
         last = raw.customTitle.trim() ? raw.customTitle : null;
+      }
     }
   }
   return last;

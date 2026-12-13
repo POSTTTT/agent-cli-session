@@ -20,8 +20,10 @@ export default async function AgentSessionsPage({
     : recentSessions(agent.store));
   return (
     <div>
-      <h1 className="text-2xl font-semibold">{agent.label} sessions</h1>
-      <p className="mt-1 text-sm text-white/60">
+      <h1 className="text-2xl font-semibold tracking-tight text-ink">
+        {agent.label} sessions
+      </h1>
+      <p className="mt-1 text-sm text-muted">
         {sessions.length} session{sessions.length === 1 ? "" : "s"}
       </p>
       <SessionsList

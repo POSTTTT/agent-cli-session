@@ -1,4 +1,3 @@
-import Link from "next/link";
 import {
   readCodexTranscript,
   resolveCodexProjectPath,
@@ -6,7 +5,7 @@ import {
   type CodexEntry,
 } from "@/lib/codex";
 import { AgentTranscriptView } from "@/components/AgentTranscriptView";
-import { SessionTitle } from "@/components/SessionTitle";
+import { SessionDetailHeader } from "@/components/SessionDetailHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -27,27 +26,19 @@ export default async function CodexSessionPage({
 
   return (
     <div>
-      <Link
-        href={`/codex/p/${encodeURIComponent(decoded)}`}
-        className="text-sm text-white/60 hover:text-white"
-      >
-        ← {realPath}
-      </Link>
-      <div className="mt-3">
-        <SessionTitle
-          projectId={decoded}
-          sessionId={sessionId}
-          alias={alias}
-          aiTitle={null}
-          firstUserPrompt={firstUserPrompt}
-          basePath="/codex/p"
-          kind="codex"
-        />
-      </div>
-      <div className="mt-2 font-mono text-[11px] text-white/40">
-        {uuid ?? sessionId}
-      </div>
-      <p className="mt-1 text-sm text-white/50">{entries.length} entries</p>
+      <SessionDetailHeader
+        backHref={`/codex/p/${encodeURIComponent(decoded)}`}
+        realPath={realPath}
+        projectId={decoded}
+        sessionId={sessionId}
+        displayId={uuid ?? sessionId}
+        alias={alias}
+        aiTitle={null}
+        firstUserPrompt={firstUserPrompt}
+        basePath="/codex/p"
+        kind="codex"
+        entryCount={entries.length}
+      />
       <AgentTranscriptView entries={entries} agentLabel="Codex" />
     </div>
   );

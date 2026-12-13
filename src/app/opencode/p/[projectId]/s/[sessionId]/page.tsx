@@ -1,4 +1,3 @@
-import Link from "next/link";
 import {
   readOpencodeTranscript,
   resolveOpencodeProjectPath,
@@ -6,7 +5,7 @@ import {
 } from "@/lib/opencode";
 import type { AgentEntry } from "@/lib/transcript";
 import { AgentTranscriptView } from "@/components/AgentTranscriptView";
-import { SessionTitle } from "@/components/SessionTitle";
+import { SessionDetailHeader } from "@/components/SessionDetailHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -26,24 +25,18 @@ export default async function OpencodeSessionPage({
 
   return (
     <div>
-      <Link
-        href={`/opencode/p/${encodeURIComponent(decoded)}`}
-        className="text-sm text-white/60 hover:text-white"
-      >
-        ← {realPath}
-      </Link>
-      <div className="mt-3">
-        <SessionTitle
-          projectId={decoded}
-          sessionId={sessionId}
-          alias={null}
-          aiTitle={title}
-          firstUserPrompt={firstUserPrompt}
-          basePath="/opencode/p"
-          kind="opencode"
-        />
-      </div>
-      <p className="mt-1 text-sm text-white/50">{entries.length} entries</p>
+      <SessionDetailHeader
+        backHref={`/opencode/p/${encodeURIComponent(decoded)}`}
+        realPath={realPath}
+        projectId={decoded}
+        sessionId={sessionId}
+        alias={null}
+        aiTitle={title}
+        firstUserPrompt={firstUserPrompt}
+        basePath="/opencode/p"
+        kind="opencode"
+        entryCount={entries.length}
+      />
       <AgentTranscriptView entries={entries} agentLabel="Opencode" />
     </div>
   );

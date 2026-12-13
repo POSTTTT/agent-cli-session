@@ -3,6 +3,16 @@
 import { memo, useCallback, useMemo, useState } from "react";
 import type { TranscriptEntry } from "@/lib/sessions";
 import { Markdown } from "./Markdown";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  CommandSlashIcon,
+  OutputReturnIcon,
+  ReasoningIcon,
+  ToolCallIcon,
+} from "./Icons";
 
 type Filter = "all" | "messages" | "tools";
 
@@ -10,7 +20,6 @@ export function TranscriptView({ entries }: { entries: TranscriptEntry[] }) {
   const [filter, setFilter] = useState<Filter>("messages");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
-  // Stable identity so memoized EntryCards don't all re-render when one toggles.
   const toggle = useCallback((key: string) => {
     setExpanded((p) => ({ ...p, [key]: !p[key] }));
   }, []);
@@ -65,16 +74,12 @@ export function TranscriptView({ entries }: { entries: TranscriptEntry[] }) {
           message?: { content?: unknown };
         };
         if (raw.isMeta) return false;
-        // Hide user entries that are pure tool_result carriers — the result is
-        // shown inline inside the tool_use card.
         if (e.type === "user") {
           const c = raw.message?.content;
           if (
             Array.isArray(c) &&
             c.length > 0 &&
-            c.every(
-              (x: { type?: string }) => x.type === "tool_result",
-            )
+            c.every((x: { type?: string }) => x.type === "tool_result")
           )
             return false;
         }
@@ -82,13 +87,14 @@ export function TranscriptView({ entries }: { entries: TranscriptEntry[] }) {
       });
     if (filter === "tools")
       return entries.filter((e) => {
-        const raw = e.raw as any;
+        const raw = e.raw as { message?: { content?: unknown } };
         if (e.type !== "assistant" && e.type !== "user") return false;
         const content = raw.message?.content;
         return (
           Array.isArray(content) &&
           content.some(
-            (c: any) => c.type === "tool_use" || c.type === "tool_result",
+            (c: { type?: string }) =>
+              c.type === "tool_use" || c.type === "tool_result",
           )
         );
       });
@@ -96,23 +102,34 @@ export function TranscriptView({ entries }: { entries: TranscriptEntry[] }) {
   }, [entries, filter]);
 
   return (
-    <div>
-      <div className="sticky top-[148px] z-10 mt-3 flex gap-1 rounded-lg border border-white/10 bg-black/60 p-1 backdrop-blur">
-        {(["messages", "tools", "all"] as Filter[]).map((f) => (
-          <button
-            key={f}
-            onClick={() => setFilter(f)}
-            className={`rounded-md px-3 py-1 text-xs ${
-              filter === f
-                ? "bg-white/10 text-white"
-                : "text-white/60 hover:text-white"
-            }`}
-          >
-            {f}
-          </button>
-        ))}
-        <div className="ml-auto self-center pr-2 text-xs text-white/50">
-          {filtered.length} of {entries.length}
+    <div className="mt-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface p-1.5 shadow-sm md:sticky md:top-14 md:z-20">
+        <div
+          role="group"
+          aria-label="Filter transcript entries"
+          className="inline-flex gap-1"
+        >
+          {(["messages", "tools", "all"] as Filter[]).map((f) => {
+            const active = filter === f;
+            return (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setFilter(f)}
+                className={`min-h-[40px] rounded-sm px-3 text-xs font-medium capitalize transition-colors md:min-h-[32px] ${
+                  active
+                    ? "bg-accent-solid text-accent-ink"
+                    : "text-muted hover:bg-subtle hover:text-ink"
+                }`}
+              >
+                {f}
+              </button>
+            );
+          })}
+        </div>
+        <div className="pr-2 font-mono text-xs text-dim tabular-nums">
+          {filtered.length} of {entries.length} entries
         </div>
       </div>
 
@@ -135,7 +152,30 @@ export function TranscriptView({ entries }: { entries: TranscriptEntry[] }) {
             />
           );
         })}
+
+        {filtered.length === 0 && (
+          <div className="rounded-md border border-line bg-surface px-6 py-10 text-center">
+            <p className="text-sm font-medium text-ink">
+              No entries match the &ldquo;{filter}&rdquo; filter.
+            </p>
+            <p className="mt-1 text-xs text-dim">
+              {entries.length === 0
+                ? "This session file contains no parsed transcript records."
+                : "Switch to All to inspect every recorded event in this session."}
+            </p>
+            {filter !== "all" && entries.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setFilter("all")}
+                className="mt-3 inline-flex min-h-[40px] items-center rounded-sm border border-line-strong bg-canvas px-3 text-xs font-medium text-ink hover:border-accent hover:text-accent md:min-h-[34px]"
+              >
+                Show all entries
+              </button>
+            )}
+          </div>
+        )}
       </div>
+
       <ScrollFab />
     </div>
   );
@@ -143,15 +183,15 @@ export function TranscriptView({ entries }: { entries: TranscriptEntry[] }) {
 
 function ScrollFab() {
   return (
-    <div className="fixed bottom-6 right-6 z-20 flex flex-col gap-2">
+    <div className="fixed bottom-5 right-5 z-20 flex flex-col gap-2">
       <button
         type="button"
         onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-        className="h-10 w-10 rounded-full border border-white/15 bg-black/70 text-white/80 shadow-lg backdrop-blur hover:bg-black hover:text-white"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-line-strong bg-surface text-ink shadow-elev transition-colors hover:border-accent hover:text-accent"
         title="Scroll to top"
         aria-label="Scroll to top"
       >
-        ↑
+        <ArrowUpIcon size={17} />
       </button>
       <button
         type="button"
@@ -161,11 +201,11 @@ function ScrollFab() {
             behavior: "smooth",
           })
         }
-        className="h-10 w-10 rounded-full border border-white/15 bg-black/70 text-white/80 shadow-lg backdrop-blur hover:bg-black hover:text-white"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-line-strong bg-surface text-ink shadow-elev transition-colors hover:border-accent hover:text-accent"
         title="Scroll to bottom"
         aria-label="Scroll to bottom"
       >
-        ↓
+        <ArrowDownIcon size={17} />
       </button>
     </div>
   );
@@ -221,10 +261,7 @@ function groupCommands(entries: TranscriptEntry[]): Group[] {
   return out;
 }
 
-function parseCommandFields(text: string): {
-  name: string;
-  args: string;
-} {
+function parseCommandFields(text: string): { name: string; args: string } {
   const name = /<command-name>([\s\S]*?)<\/command-name>/i.exec(text)?.[1] ?? "";
   const args = /<command-args>([\s\S]*?)<\/command-args>/i.exec(text)?.[1] ?? "";
   return { name: name.trim(), args: args.trim() };
@@ -247,25 +284,26 @@ function CommandBlock({ entries }: { entries: TranscriptEntry[] }) {
   const outputs = entries.slice(1).map((e) => parseOutputFields(userText(e)));
   const cmdName = cmd.name.replace(/^\/+/, "");
   return (
-    <div className="rounded-lg border border-indigo-500/30 bg-indigo-500/5 p-3 font-mono text-xs">
+    <div className="rounded-md border border-accent-line bg-accent-soft p-3.5 font-mono text-xs">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded bg-indigo-500/30 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-indigo-100">
-          command
+        <span className="inline-flex items-center gap-1 rounded-sm bg-accent-solid px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent-ink">
+          <CommandSlashIcon size={11} />
+          <span>command</span>
         </span>
-        <span className="text-indigo-100">/{cmdName}</span>
-        {cmd.args && <span className="text-indigo-200/70">{cmd.args}</span>}
+        <span className="font-semibold text-ink">/{cmdName}</span>
+        {cmd.args && <span className="text-muted">{cmd.args}</span>}
       </div>
       {outputs.map((o, i) => (
-        <div key={i} className="mt-2 flex gap-2 pl-2">
-          <span className="select-none text-white/30">⤷</span>
-          <div className="flex-1 space-y-1">
+        <div key={i} className="mt-2.5 flex gap-2 pl-1">
+          <OutputReturnIcon size={13} className="mt-0.5 text-dim" />
+          <div className="min-w-0 flex-1 space-y-1.5">
             {o.stdout && (
-              <pre className="whitespace-pre-wrap break-words text-emerald-100/90">
+              <pre className="whitespace-pre-wrap break-words rounded-sm bg-code p-2 text-ink">
                 {stripAnsi(o.stdout)}
               </pre>
             )}
             {o.stderr && (
-              <pre className="whitespace-pre-wrap break-words text-red-200/90">
+              <pre className="whitespace-pre-wrap break-words rounded-sm border border-danger-line bg-danger-soft p-2 text-danger">
                 {stripAnsi(o.stderr)}
               </pre>
             )}
@@ -277,7 +315,7 @@ function CommandBlock({ entries }: { entries: TranscriptEntry[] }) {
 }
 
 function stripAnsi(s: string): string {
-  return s.replace(/\[[0-9;]*m/g, "");
+  return s.replace(/\x1b\[[0-9;]*m/g, "");
 }
 
 const EntryCard = memo(function EntryCard({
@@ -295,57 +333,68 @@ const EntryCard = memo(function EntryCard({
   isOpen: boolean;
   onToggle: (id: string) => void;
 }) {
-  const raw = entry.raw as any;
+  const raw = entry.raw as { isMeta?: boolean; message?: { content?: unknown } };
   const role = entry.role ?? entry.type;
   const content = raw.message?.content;
-  const tone =
+
+  const surfaceClass =
     role === "user"
-      ? "border-sky-500/30 bg-sky-500/5"
+      ? "border-user-line bg-user-surface"
+      : "border-line bg-surface";
+
+  const roleClass =
+    role === "user"
+      ? "text-accent"
       : role === "assistant"
-        ? "border-emerald-500/30 bg-emerald-500/5"
-        : "border-white/10 bg-white/[0.02]";
+        ? "text-agent"
+        : "text-dim";
 
   return (
-    <div className={`rounded-lg border ${tone} p-3`}>
-      <div className="flex items-center justify-between text-xs text-white/50">
-        <div className="flex items-center gap-2">
-          <span className="font-mono uppercase">
-            {role === "assistant" ? "claude" : role}
+    <article className={`rounded-md border p-4 ${surfaceClass}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`font-mono font-semibold uppercase tracking-wide ${roleClass}`}>
+            {role === "assistant" ? "Claude" : role}
           </span>
           {entry.model && (
-            <span className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10px]">
+            <span className="rounded-sm border border-line bg-subtle px-1.5 py-0.5 font-mono text-[11px] text-muted">
               {entry.model}
             </span>
           )}
           {raw.isMeta && (
-            <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px]">
+            <span className="rounded-sm border border-line bg-subtle px-1.5 py-0.5 font-mono text-[11px] text-dim">
               meta
             </span>
           )}
         </div>
-        <div className="font-mono text-[10px]">
+        <div className="font-mono text-[11px] text-dim tabular-nums">
           {entry.timestamp
             ? new Date(entry.timestamp).toLocaleTimeString()
             : ""}
         </div>
       </div>
 
-      <div className="mt-2 space-y-2">
+      <div className="mt-2.5 space-y-2.5">
         {renderContent(content, toolNameById, toolResultById)}
       </div>
 
-      <button
-        onClick={() => onToggle(id)}
-        className="mt-2 text-[10px] text-white/40 hover:text-white/70"
-      >
-        {isOpen ? "hide raw" : "show raw"}
-      </button>
-      {isOpen && (
-        <pre className="mt-2 max-h-96 overflow-auto rounded bg-black/50 p-2 text-[10px] leading-relaxed text-white/70">
-          {JSON.stringify(entry.raw, null, 2)}
-        </pre>
-      )}
-    </div>
+      <div className="mt-3 border-t border-line/70 pt-2">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          onClick={() => onToggle(id)}
+          className="inline-flex min-h-[32px] items-center gap-1 font-mono text-xs text-dim transition-colors hover:text-ink"
+        >
+          {isOpen ? <ChevronDownIcon size={13} /> : <ChevronRightIcon size={13} />}
+          <span>{isOpen ? "Hide raw JSON" : "Show raw JSON"}</span>
+        </button>
+        {isOpen && (
+          <pre className="mt-2 max-h-96 overflow-auto rounded-sm border border-line bg-code p-3 font-mono text-xs leading-relaxed text-muted">
+            {JSON.stringify(entry.raw, null, 2)}
+          </pre>
+        )}
+      </div>
+    </article>
   );
 });
 
@@ -358,70 +407,90 @@ function renderContent(
     return renderText(content);
   }
   if (!Array.isArray(content)) return null;
-  return content.map((c: any, idx: number) => {
-    if (c.type === "text") {
-      return <div key={idx}>{renderText(c.text ?? "")}</div>;
-    }
-    if (c.type === "thinking") {
-      return (
-        <details key={idx} className="text-xs text-white/60">
-          <summary className="cursor-pointer">💭 thinking</summary>
-          <div className="mt-1 whitespace-pre-wrap pl-3 italic">
-            {c.thinking}
-          </div>
-        </details>
-      );
-    }
-    if (c.type === "tool_use") {
-      const result = c.id ? toolResultById.get(c.id) : undefined;
-      return (
-        <ToolUseBlock
-          key={idx}
-          name={c.name}
-          input={c.input}
-          result={result}
-        />
-      );
-    }
-    if (c.type === "tool_result") {
-      const text =
-        typeof c.content === "string"
-          ? c.content
-          : Array.isArray(c.content)
+  return content.map(
+    (
+      c: {
+        type?: string;
+        text?: string;
+        thinking?: string;
+        id?: string;
+        name?: string;
+        input?: unknown;
+        content?: unknown;
+        tool_use_id?: string;
+        is_error?: boolean;
+      },
+      idx: number,
+    ) => {
+      if (c.type === "text") {
+        return <div key={idx}>{renderText(c.text ?? "")}</div>;
+      }
+      if (c.type === "thinking") {
+        return (
+          <details
+            key={idx}
+            className="rounded-sm border border-line bg-subtle/60 px-3 py-2 text-xs text-muted"
+          >
+            <summary className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-muted hover:text-ink">
+              <ReasoningIcon size={14} className="text-dim" />
+              <span>Reasoning</span>
+            </summary>
+            <div className="mt-2 whitespace-pre-wrap border-t border-line pt-2 text-xs leading-relaxed text-muted">
+              {c.thinking}
+            </div>
+          </details>
+        );
+      }
+      if (c.type === "tool_use") {
+        const result = c.id ? toolResultById.get(c.id) : undefined;
+        return (
+          <ToolUseBlock
+            key={idx}
+            name={c.name ?? "tool"}
+            input={c.input}
+            result={result}
+          />
+        );
+      }
+      if (c.type === "tool_result") {
+        const text =
+          typeof c.content === "string"
             ? c.content
-                .map((x: any) => (typeof x === "string" ? x : x.text ?? ""))
-                .join("\n")
-            : JSON.stringify(c.content);
-      const toolName =
-        (c.tool_use_id && toolNameById.get(c.tool_use_id)) || null;
-      return (
-        <div
-          key={idx}
-          className="rounded border border-white/10 bg-white/[0.03] p-2 text-xs"
-        >
-          <div className="font-mono text-white/50">
-            ← {toolName ? `${toolName} result` : "tool result"}
-            {c.is_error && (
-              <span className="ml-2 rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] uppercase text-red-200">
-                error
-              </span>
-            )}
+            : Array.isArray(c.content)
+              ? (c.content as { text?: string }[])
+                  .map((x) => (typeof x === "string" ? x : x.text ?? ""))
+                  .join("\n")
+              : JSON.stringify(c.content);
+        const toolName =
+          (c.tool_use_id && toolNameById.get(c.tool_use_id)) || null;
+        return (
+          <div
+            key={idx}
+            className="rounded-sm border border-line bg-code p-2.5 text-xs"
+          >
+            <div className="flex items-center gap-1.5 font-mono text-muted">
+              <OutputReturnIcon size={13} className="text-dim" />
+              <span>{toolName ? `${toolName} result` : "Tool result"}</span>
+              {c.is_error && (
+                <span className="ml-1 rounded-sm border border-danger-line bg-danger-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase text-danger">
+                  error
+                </span>
+              )}
+            </div>
+            <pre className="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap font-mono text-xs text-muted">
+              {text}
+            </pre>
           </div>
-          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap text-[10px] text-white/70">
-            {text}
-          </pre>
+        );
+      }
+      return (
+        <div key={idx} className="font-mono text-xs text-dim">
+          {c.type}
         </div>
       );
-    }
-    return (
-      <div key={idx} className="text-xs text-white/40">
-        {c.type}
-      </div>
-    );
-  });
+    },
+  );
 }
-
-/* --- text rendering with awareness of Claude Code's wrapper tags --- */
 
 type Block =
   | { kind: "text"; text: string }
@@ -429,7 +498,6 @@ type Block =
 
 function parseBlocks(s: string): Block[] {
   const blocks: Block[] = [];
-  // Match top-level <tag>...</tag> sections. Non-greedy, multiline.
   const re = /<([a-z][a-z0-9-]*)>([\s\S]*?)<\/\1>/gi;
   let last = 0;
   let m: RegExpExecArray | null;
@@ -454,7 +522,6 @@ function renderText(s: string) {
   if (blocks.length === 1 && blocks[0].kind === "text") {
     return <Markdown text={s} />;
   }
-  // Group consecutive command-* tags into one card.
   const out: React.ReactNode[] = [];
   let i = 0;
   while (i < blocks.length) {
@@ -474,7 +541,6 @@ function renderText(s: string) {
         <CommandCard
           key={`cmd-${i}`}
           name={group["command-name"] ?? ""}
-          message={group["command-message"]}
           args={group["command-args"]}
         />,
       );
@@ -491,24 +557,16 @@ function renderText(s: string) {
   return <div className="space-y-2">{out}</div>;
 }
 
-function CommandCard({
-  name,
-  args,
-}: {
-  name: string;
-  message?: string;
-  args?: string;
-}) {
+function CommandCard({ name, args }: { name: string; args?: string }) {
   const cmd = name.replace(/^\/+/, "");
   return (
-    <div className="inline-flex flex-wrap items-center gap-2 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2 py-1 text-xs">
-      <span className="rounded bg-indigo-500/30 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-indigo-100">
-        command
+    <div className="inline-flex flex-wrap items-center gap-2 rounded-sm border border-accent-line bg-accent-soft px-2.5 py-1 text-xs">
+      <span className="inline-flex items-center gap-1 rounded-sm bg-accent-solid px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-accent-ink">
+        <CommandSlashIcon size={11} />
+        <span>command</span>
       </span>
-      <span className="font-mono text-indigo-100">/{cmd}</span>
-      {args && (
-        <span className="font-mono text-indigo-200/70">{args}</span>
-      )}
+      <span className="font-mono font-semibold text-ink">/{cmd}</span>
+      {args && <span className="font-mono text-muted">{args}</span>}
     </div>
   );
 }
@@ -527,21 +585,21 @@ function TagCard({ name, body }: { name: string; body: string }) {
   const meta = FRIENDLY_TAGS[name];
   const tone =
     meta?.tone === "stdout"
-      ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-100"
+      ? "border-line-strong bg-agent-soft text-ink"
       : meta?.tone === "stderr"
-        ? "border-red-500/30 bg-red-500/5 text-red-100"
-        : "border-white/10 bg-white/[0.03] text-white/70";
+        ? "border-danger-line bg-danger-soft text-danger"
+        : "border-line bg-subtle text-muted";
   const label = meta?.label ?? name;
   const trimmed = body.trim();
   const isEmpty = trimmed === "";
 
   return (
-    <div className={`rounded-md border ${tone} px-2 py-1.5 text-xs`}>
-      <div className="font-mono text-[10px] uppercase tracking-wide opacity-70">
+    <div className={`rounded-sm border px-3 py-2 text-xs ${tone}`}>
+      <div className="font-mono text-[11px] font-semibold uppercase tracking-wide">
         {label}
       </div>
       {!isEmpty && (
-        <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words font-sans text-xs">
+        <pre className="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap break-words font-sans text-xs">
           {trimmed}
         </pre>
       )}
@@ -562,47 +620,50 @@ function ToolUseBlock({
   const [open, setOpen] = useState(!longResult);
   const previewLine = result?.text.split("\n").find((l) => l.trim()) ?? "";
   const previewSnippet =
-    previewLine.length > 120 ? previewLine.slice(0, 120) + "…" : previewLine;
+    previewLine.length > 120 ? `${previewLine.slice(0, 120)}...` : previewLine;
 
   return (
-    <div className="overflow-hidden rounded border border-amber-500/30 bg-amber-500/5 text-xs">
-      <div className="px-2 pt-2">
-        <div className="flex items-center gap-2 font-mono text-amber-300">
-          <span>→ {name}</span>
+    <div className="overflow-hidden rounded-sm border border-tool-line bg-tool-soft text-xs">
+      <div className="p-3">
+        <div className="flex flex-wrap items-center gap-2 font-mono font-semibold text-tool">
+          <ToolCallIcon size={14} />
+          <span>{name}</span>
           {result?.isError && (
-            <span className="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] uppercase text-red-200">
+            <span className="rounded-sm border border-danger-line bg-danger-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase text-danger">
               error
             </span>
           )}
         </div>
-        <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words text-[10px] text-white/70">
+        <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-sm border border-line bg-code p-2.5 font-mono text-xs text-muted">
           {JSON.stringify(input, null, 2)}
         </pre>
       </div>
       {result && (
-        <div className="mt-1 border-t border-amber-500/20 bg-black/20 px-2 py-2">
+        <div className="border-t border-tool-line bg-surface px-3 py-2">
           <button
             type="button"
+            aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
-            className="flex w-full items-center gap-2 text-left font-mono text-[10px] uppercase tracking-wide text-white/40 hover:text-white/70"
+            className="flex min-h-[36px] w-full items-center gap-2 text-left font-mono text-xs text-muted transition-colors hover:text-ink"
           >
-            <span className="inline-block w-3">{open ? "▼" : "▶"}</span>
-            <span>← result</span>
+            {open ? <ChevronDownIcon size={13} /> : <ChevronRightIcon size={13} />}
+            <OutputReturnIcon size={12} className="text-dim" />
+            <span className="font-semibold">Result</span>
             {!open && previewSnippet && (
-              <span className="ml-1 truncate font-sans normal-case tracking-normal text-white/45">
+              <span className="ml-1 min-w-0 flex-1 truncate font-sans text-dim">
                 {previewSnippet}
               </span>
             )}
             {!open && (
-              <span className="ml-auto text-white/30">
+              <span className="ml-auto shrink-0 text-dim tabular-nums">
                 {result.text.length.toLocaleString()} chars
               </span>
             )}
           </button>
           {open && (
             <pre
-              className={`mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words text-[10px] ${
-                result.isError ? "text-red-200/90" : "text-white/75"
+              className={`mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-sm border border-line bg-code p-2.5 font-mono text-xs ${
+                result.isError ? "text-danger" : "text-ink"
               }`}
             >
               {result.text}

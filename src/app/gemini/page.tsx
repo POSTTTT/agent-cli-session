@@ -7,8 +7,10 @@ export default async function GeminiProjectsPage() {
   const projects = await listGeminiProjects();
   return (
     <div>
-      <h1 className="text-2xl font-semibold">Gemini projects</h1>
-      <p className="mt-1 text-sm text-white/60">
+      <h1 className="text-2xl font-semibold tracking-tight text-ink">
+        Gemini projects
+      </h1>
+      <p className="mt-1 text-sm text-muted">
         {projects.length} project{projects.length === 1 ? "" : "s"} ·{" "}
         {projects.reduce((a, p) => a + p.sessionCount, 0)} sessions
       </p>

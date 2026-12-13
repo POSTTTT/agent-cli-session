@@ -1,9 +1,8 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAgent } from "@/lib/agents";
 import { firstUserPrompt } from "@/lib/agentstore";
 import { AgentTranscriptView } from "@/components/AgentTranscriptView";
-import { SessionTitle } from "@/components/SessionTitle";
+import { SessionDetailHeader } from "@/components/SessionDetailHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -25,24 +24,18 @@ export default async function AgentSessionPage({
 
   return (
     <div>
-      <Link
-        href={`/${agent.key}/p/${encodeURIComponent(decoded)}`}
-        className="text-sm text-white/60 hover:text-white"
-      >
-        ← {realPath}
-      </Link>
-      <div className="mt-3">
-        <SessionTitle
-          projectId={decoded}
-          sessionId={sessionId}
-          alias={titles.alias}
-          aiTitle={titles.aiTitle}
-          firstUserPrompt={firstUserPrompt(entries)}
-          basePath={`/${agent.key}/p`}
-          kind={agent.key}
-        />
-      </div>
-      <p className="mt-1 text-sm text-white/50">{entries.length} entries</p>
+      <SessionDetailHeader
+        backHref={`/${agent.key}/p/${encodeURIComponent(decoded)}`}
+        realPath={realPath}
+        projectId={decoded}
+        sessionId={sessionId}
+        alias={titles.alias}
+        aiTitle={titles.aiTitle}
+        firstUserPrompt={firstUserPrompt(entries)}
+        basePath={`/${agent.key}/p`}
+        kind={agent.key}
+        entryCount={entries.length}
+      />
       <AgentTranscriptView entries={entries} agentLabel={agent.label} />
     </div>
   );

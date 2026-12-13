@@ -16,8 +16,10 @@ export default async function AgentProjectsPage({
   const projects = await agent.store.listProjects();
   return (
     <div>
-      <h1 className="text-2xl font-semibold">{agent.label} projects</h1>
-      <p className="mt-1 text-sm text-white/60">
+      <h1 className="text-2xl font-semibold tracking-tight text-ink">
+        {agent.label} projects
+      </h1>
+      <p className="mt-1 text-sm text-muted">
         {projects.length} project{projects.length === 1 ? "" : "s"} ·{" "}
         {projects.reduce((a, p) => a + p.sessionCount, 0)} sessions
       </p>

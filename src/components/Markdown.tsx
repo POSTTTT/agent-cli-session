@@ -3,16 +3,12 @@ import React from "react";
 export function Markdown({ text }: { text: string }) {
   const blocks = parseBlocksCached(text);
   return (
-    <div className="space-y-2 text-sm leading-relaxed">
+    <div className="space-y-2.5 text-sm leading-relaxed text-ink">
       {blocks.map((b, i) => renderBlock(b, i))}
     </div>
   );
 }
 
-/* parseBlocks is pure, but Markdown re-renders whenever its parent does.
-   Cache parsed output by source text so a parent re-render (filter toggle,
-   expanding one card) doesn't re-tokenize every message. Bounded so it
-   can't grow without limit on huge transcripts. */
 const PARSE_CACHE = new Map<string, Block[]>();
 const PARSE_CACHE_MAX = 2000;
 
@@ -21,15 +17,12 @@ function parseBlocksCached(text: string): Block[] {
   if (hit) return hit;
   const blocks = parseBlocks(text);
   if (PARSE_CACHE.size >= PARSE_CACHE_MAX) {
-    // Drop the oldest entry (Map preserves insertion order).
     const oldest = PARSE_CACHE.keys().next().value;
     if (oldest !== undefined) PARSE_CACHE.delete(oldest);
   }
   PARSE_CACHE.set(text, blocks);
   return blocks;
 }
-
-/* ---------- block parser ---------- */
 
 type Block =
   | { kind: "p"; text: string }
@@ -47,7 +40,6 @@ function parseBlocks(src: string): Block[] {
   while (i < lines.length) {
     const line = lines[i];
 
-    // Fenced code block
     const fence = /^```(\w*)\s*$/.exec(line);
     if (fence) {
       const lang = fence[1] ?? "";
@@ -57,12 +49,11 @@ function parseBlocks(src: string): Block[] {
         buf.push(lines[i]);
         i++;
       }
-      if (i < lines.length) i++; // skip closing fence
+      if (i < lines.length) i++;
       out.push({ kind: "code", lang, text: buf.join("\n") });
       continue;
     }
 
-    // Heading
     const heading = /^(#{1,6})\s+(.*)$/.exec(line);
     if (heading) {
       out.push({ kind: "h", level: heading[1].length, text: heading[2] });
@@ -70,7 +61,6 @@ function parseBlocks(src: string): Block[] {
       continue;
     }
 
-    // Blockquote
     if (/^>\s?/.test(line)) {
       const buf: string[] = [];
       while (i < lines.length && /^>\s?/.test(lines[i])) {
@@ -81,7 +71,6 @@ function parseBlocks(src: string): Block[] {
       continue;
     }
 
-    // Unordered list
     if (/^\s*[-*]\s+/.test(line)) {
       const items: string[] = [];
       while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
@@ -92,7 +81,6 @@ function parseBlocks(src: string): Block[] {
       continue;
     }
 
-    // Ordered list
     if (/^\s*\d+\.\s+/.test(line)) {
       const items: string[] = [];
       while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
@@ -103,13 +91,11 @@ function parseBlocks(src: string): Block[] {
       continue;
     }
 
-    // Blank line
     if (line.trim() === "") {
       i++;
       continue;
     }
 
-    // Paragraph (collect until blank or block boundary)
     const buf: string[] = [line];
     i++;
     while (i < lines.length) {
@@ -136,10 +122,10 @@ function renderBlock(b: Block, key: number): React.ReactNode {
     case "h": {
       const cls =
         b.level <= 2
-          ? "text-base font-semibold"
+          ? "text-base font-semibold text-ink"
           : b.level === 3
-            ? "text-sm font-semibold"
-            : "text-sm font-medium";
+            ? "text-sm font-semibold text-ink"
+            : "text-sm font-medium text-ink";
       return (
         <div key={key} className={cls}>
           {renderInline(b.text)}
@@ -150,14 +136,14 @@ function renderBlock(b: Block, key: number): React.ReactNode {
       return (
         <pre
           key={key}
-          className="overflow-auto rounded-md border border-white/10 bg-black/40 p-2 font-mono text-[11px] leading-snug text-white/80"
+          className="overflow-x-auto rounded-sm border border-line bg-code p-3 font-mono text-xs leading-relaxed text-ink"
         >
           {b.text}
         </pre>
       );
     case "ul":
       return (
-        <ul key={key} className="ml-1 list-disc space-y-0.5 pl-4">
+        <ul key={key} className="ml-1 list-disc space-y-1 pl-4">
           {b.items.map((it, i) => (
             <li key={i}>{renderInline(it)}</li>
           ))}
@@ -165,7 +151,7 @@ function renderBlock(b: Block, key: number): React.ReactNode {
       );
     case "ol":
       return (
-        <ol key={key} className="ml-1 list-decimal space-y-0.5 pl-5">
+        <ol key={key} className="ml-1 list-decimal space-y-1 pl-5">
           {b.items.map((it, i) => (
             <li key={i}>{renderInline(it)}</li>
           ))}
@@ -175,7 +161,7 @@ function renderBlock(b: Block, key: number): React.ReactNode {
       return (
         <blockquote
           key={key}
-          className="border-l-2 border-white/20 pl-3 text-white/70"
+          className="border-l-2 border-accent-line pl-3 text-muted"
         >
           {renderInline(b.text)}
         </blockquote>
@@ -190,10 +176,7 @@ function renderBlock(b: Block, key: number): React.ReactNode {
   }
 }
 
-/* ---------- inline parser: code, bold, italic, links ---------- */
-
 function renderInline(text: string): React.ReactNode[] {
-  // Walk the string and emit a list of React nodes.
   const out: React.ReactNode[] = [];
   let i = 0;
   let buf = "";
@@ -207,7 +190,6 @@ function renderInline(text: string): React.ReactNode[] {
   while (i < text.length) {
     const ch = text[i];
 
-    // Inline code: `...`
     if (ch === "`") {
       const end = text.indexOf("`", i + 1);
       if (end !== -1) {
@@ -215,7 +197,7 @@ function renderInline(text: string): React.ReactNode[] {
         out.push(
           <code
             key={out.length}
-            className="rounded bg-white/10 px-1 py-[1px] font-mono text-[12px] text-amber-200"
+            className="rounded border border-line bg-code px-1.5 py-0.5 font-mono text-[12px] text-accent"
           >
             {text.slice(i + 1, end)}
           </code>,
@@ -225,13 +207,12 @@ function renderInline(text: string): React.ReactNode[] {
       }
     }
 
-    // Bold: **...**
     if (ch === "*" && text[i + 1] === "*") {
       const end = text.indexOf("**", i + 2);
       if (end !== -1) {
         flush();
         out.push(
-          <strong key={out.length} className="font-semibold text-white">
+          <strong key={out.length} className="font-semibold text-ink">
             {renderInline(text.slice(i + 2, end))}
           </strong>,
         );
@@ -240,12 +221,10 @@ function renderInline(text: string): React.ReactNode[] {
       }
     }
 
-    // Italic: *...* or _..._
     if ((ch === "*" || ch === "_") && text[i + 1] !== ch) {
       const end = text.indexOf(ch, i + 1);
       if (end !== -1 && end > i + 1) {
         const inner = text.slice(i + 1, end);
-        // Skip pathological cases like "_a_b_c" where the closing _ is mid-word.
         if (!/\s/.test(inner[0]) && !/\s/.test(inner[inner.length - 1])) {
           flush();
           out.push(
@@ -259,7 +238,6 @@ function renderInline(text: string): React.ReactNode[] {
       }
     }
 
-    // Link: [text](url)
     if (ch === "[") {
       const linkMatch = /^\[([^\]]+)\]\(([^)\s]+)\)/.exec(text.slice(i));
       if (linkMatch) {
@@ -270,7 +248,7 @@ function renderInline(text: string): React.ReactNode[] {
             href={linkMatch[2]}
             target="_blank"
             rel="noreferrer"
-            className="text-sky-300 underline hover:text-sky-200"
+            className="text-accent underline hover:opacity-80"
           >
             {linkMatch[1]}
           </a>,

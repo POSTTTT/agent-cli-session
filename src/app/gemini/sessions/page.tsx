@@ -11,8 +11,10 @@ export default async function GeminiSessionsPage() {
   });
   return (
     <div>
-      <h1 className="text-2xl font-semibold">Gemini sessions</h1>
-      <p className="mt-1 text-sm text-white/60">
+      <h1 className="text-2xl font-semibold tracking-tight text-ink">
+        Gemini sessions
+      </h1>
+      <p className="mt-1 text-sm text-muted">
         {sessions.length} session{sessions.length === 1 ? "" : "s"}
       </p>
       <SessionsList
